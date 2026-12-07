@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Cloud Attendance System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{font-family:Arial;background:#f0f2f5;padding:20px}
+.box{background:white;padding:20px;border-radius:10px;max-width:600px;margin:auto;box-shadow:0 0 10px #ccc}
+h2{text-align:center;color:#1877f2}
+input,select,button{width:100%;padding:10px;margin:5px 0;border-radius:5px;border:1px solid #ccc}
+button{background:#1877f2;color:white;border:none;cursor:pointer;font-weight:bold}
+button.green{background:#42b72a}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+th,td{border:1px solid #ddd;padding:8px;text-align:center}
+th{background:#1877f2;color:white}
+</style>
+</head>
+<body>
+<div class="box">
+<h2>📋 Cloud Attendance System</h2>
+
+<h3>Add Student</h3>
+<input type="text" id="sName" placeholder="Student Name">
+<input type="text" id="sRoll" placeholder="Roll No">
+<button class="green" onclick="addStudent()">Add Student</button>
+
+<h3>Mark Attendance</h3>
+<input type="date" id="attDate">
+<select id="studentList"></select>
+<select id="status">
+<option value="Present">Present ✅</option>
+<option value="Absent">Absent ❌</option>
+</select>
+<button onclick="markAttendance()">Save Attendance to Cloud</button>
+
+<h3>Attendance Records</h3>
+<table>
+<tr><th>Date</th><th>Name</th><th>Roll</th><th>Status</th></tr>
+<tbody id="records"></tbody>
+</table>
+<p id="msg" style="text-align:center;color:green"></p>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+<script>
+// --- PASTE YOUR FIREBASE CONFIG HERE ---
+const firebaseConfig = {
+  apiKey: "PASTE_HERE",
+  authDomain: "PASTE_HERE",
+  projectId: "PASTE_HERE",
+  storageBucket: "PASTE_HERE",
+  messagingSenderId: "PASTE_HERE",
+  appId: "PASTE_HERE"
+};
+// ----------------------------------------
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+async function addStudent(){
+  let name = document.getElementById('sName').value;
+  let roll = document.getElementById('sRoll').value;
+  if(!name || !roll){ alert("Name and Roll petti"); return; }
+  await db.collection("students").add({name:name, roll:roll});
+  document.getElementById('msg').innerText = "Student Added to Cloud!";
+  loadStudents();
+}
+
+async function loadStudents(){
+  let snap = await db.collection("students").get();
+  let sel = document.getElementById('studentList');
+  sel.innerHTML = "";
+  snap.forEach(doc=>{
+    let d = doc.data();
+    let o = document.createElement('option');
+    o.value = d.name + "|" + d.roll;
+    o.text = d.name + " - " + d.roll;
+    sel.appendChild(o);
+  });
+}
+
+async function markAttendance(){
+  let date = document.getElementById('attDate').value;
+  let stu = document.getElementById('studentList').value.split("|");
+  let status = document.getElementById('status').value;
+  if(!date){ alert("Date select cheyi"); return; }
+  await db.collection("attendance").add({
+    date: date, name: stu[0], roll: stu[1], status: status,
+    timestamp: new Date()
+  });
+  document.getElementById('msg').innerText = "Attendance Saved to Cloud!";
+  loadRecords();
+}
+
+async function loadRecords(){
+  let snap = await db.collection("attendance").orderBy("timestamp","desc").get();
+  let html = "";
+  snap.forEach(doc=>{
+    let d = doc.data();
+    html += `<tr><td>${d.date}</td><td>${d.name}</td><td>${d.roll}</td><td>${d.status}</td></tr>`;
+  });
+  document.getElementById('records').innerHTML = html;
+}
+
+document.getElementById('attDate').valueAsDate = new Date();
+loadStudents();
+loadRecords();
+</script>
+</body>
+</html>
